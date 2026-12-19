@@ -1,5 +1,15 @@
 # Numberblock Pit Jump
 
+## v2 - Faster every jump!
+- Every successful jump raises the global speed by +0.10x (early), then +0.08x, then +0.06x, with no upper cap. The starting pace is livelier than v1.
+- A live Speed Badge (⚡ 1.0x, 1.5x, ...) sits under the hearts and glows hotter (yellow, orange, red) as speed climbs. Spawn gaps shrink as speed rises.
+- Speed milestone callouts: FASTER! (1.5x), TURBO! (2x), SUPER SPEED! (2.5x), LIGHTNING MODE! (3x), MEGA ZOOM!, ROCKET MODE!, HYPER SPEED!
+- Spiky Rogues arrive from about jump 2-3 and get more frequent as speed grows.
+- Waves of 2-3 characters spaced apart, including Numberblock + Spiky Rogue combos.
+- Turbo Dashers with yellow streaks, Surprise Sprinters (speed up near the pit) from jump 4, and small hopping Zippy Numberblocks (1, 2, 3).
+- Numberblock tap padding tightened to about 15% for real aiming; the Spiky Rogue hitbox stays fair.
+- Game Over screen shows your top speed.
+
 A cheerful browser game for kids (made for a 6-year-old). Numberblocks 1–10 walk in from the left toward a deep pit. Tap a Numberblock before it reaches the edge and it leaps onto the wooden bridge on the other side!
 
 **Play:** https://common110804-pixel.github.io/numberblock-pit-jump/

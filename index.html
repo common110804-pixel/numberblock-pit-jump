@@ -5,6 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <meta name="theme-color" content="#6ec6ff">
 <link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 64 64%22><rect x=%228%22 y=%228%22 width=%2248%22 height=%2248%22 rx=%228%22 fill=%22%23e53935%22/><circle cx=%2232%22 cy=%2230%22 r=%2211%22 fill=%22white%22/><circle cx=%2234%22 cy=%2231%22 r=%225%22 fill=%22%23111%22/></svg>">
+<!-- Numberblock Pit Jump v2: faster every jump -->
 <title>Numberblock Pit Jump</title>
 <style>
   html,body{margin:0;padding:0;width:100%;height:100%;overflow:hidden;background:#6ec6ff;
@@ -40,6 +41,16 @@
     width:clamp(40px,8vw,56px);height:clamp(40px,8vw,56px);font-size:clamp(20px,4vw,28px);cursor:pointer;touch-action:manipulation;padding:0;}
   .right{display:flex;gap:6px;align-items:flex-start;}
   #hud.hidden{display:none;}
+  #speedBadge{position:absolute;left:50%;transform:translateX(-50%);top:calc(50px + env(safe-area-inset-top,0px));
+    background:rgba(255,255,255,.9);border:3px solid #ffb300;border-radius:18px;padding:2px 14px;font-weight:bold;
+    font-size:clamp(16px,3.6vw,26px);color:#f9a825;white-space:nowrap;transition:background .3s,color .3s,box-shadow .3s;}
+  #speedBadge.bump{animation:bump .35s ease-out;}
+  @keyframes bump{0%{transform:translateX(-50%) scale(1);}40%{transform:translateX(-50%) scale(1.35);}100%{transform:translateX(-50%) scale(1);}}
+  #speedBadge.hot1{color:#fb8c00;border-color:#fb8c00;box-shadow:0 0 12px #ffb300;}
+  #speedBadge.hot2{color:#f4511e;border-color:#f4511e;box-shadow:0 0 16px #ff7043;animation:pulse .6s infinite alternate;}
+  #speedBadge.hot3{color:#fff;background:#d50000;border-color:#ff1744;box-shadow:0 0 22px #ff1744;animation:pulse .35s infinite alternate;}
+  @keyframes pulse{from{filter:brightness(1);}to{filter:brightness(1.25);}}
+  .speedline{font-size:clamp(15px,3.2vw,22px);color:#e65100;font-weight:bold;margin:4px 0;}
 </style>
 </head>
 <body>
@@ -53,6 +64,7 @@
       <button id="mute" aria-label="Mute sound">🔊</button>
     </div>
   </div>
+  <div id="speedBadge" style="display:none">⚡ 1.0x</div>
 
   <div id="start" class="overlay">
     <div class="card">
@@ -60,6 +72,7 @@
       <canvas id="preview"></canvas>
       <div class="rules"><b class="good">Tap Numberblocks</b> to make them jump the pit onto the bridge!</div>
       <div class="rules"><b class="bad">Don't tap Spiky Rogues!</b> Let them fall in the pit.</div>
+      <div class="rules speedline">⚡ Gets FASTER every jump!</div>
       <button class="btn" id="play">PLAY</button>
     </div>
   </div>
@@ -70,6 +83,7 @@
       <div class="reason" id="reason"></div>
       <div class="stats">Score: <b id="finalScore">0</b><br>Best: <b id="finalBest">0</b></div>
       <div class="newbest" id="newbest"></div>
+      <div class="speedline" id="topSpeed"></div>
       <button class="btn" id="again">PLAY AGAIN</button>
     </div>
   </div>
@@ -122,7 +136,8 @@ let best=0; try{ best=parseInt(localStorage.getItem(BEST_KEY)||'0',10)||0; }catc
 const G = {
   mode:'start', score:0, hearts:3, rescued:0, streak:0, t:0,
   chars:[], fx:[], banner:null, spawnTimer:0, spawnCount:0, lastNum:0,
-  star:null, starTimer:6, shake:0, overTimer:0, overReason:'', newBest:false, pairPending:null, confetti:[]
+  star:null, starTimer:6, shake:0, overTimer:0, overReason:'', newBest:false, pairPending:null, confetti:[],
+  speed:1, jumps:0, topSpeed:1, queue:[], milestone:0, spawnedTotal:0, roguesSpawned:0
 };
 window.__game = G;
 
@@ -466,57 +481,106 @@ function drawBridge(){
 }
 
 // ---------- Entities ----------
-function charWidth(ch){ if(ch.kind==='rogue') return L.u*1.9; return SHAPES[ch.n].cols*L.u; }
-function charHeight(ch){ if(ch.kind==='rogue') return L.u*2.6; return SHAPES[ch.n].rows*L.u + L.u*0.45; }
+function charWidth(ch){ if(ch.kind==='rogue') return L.u*1.9; return SHAPES[ch.n].cols*L.u*(ch.zippy?0.72:1); }
+function charHeight(ch){ if(ch.kind==='rogue') return L.u*2.6; return (SHAPES[ch.n].rows*L.u + L.u*0.45)*(ch.zippy?0.72:1); }
 
 function makeChar(kind, opts){
   opts = opts||{};
   let n = opts.n;
-  if(!n){ do { n = 1+Math.floor(Math.random()*10); } while(n===G.lastNum); G.lastNum=n; }
-  const ch = { kind, n, x:0, y:L.gy, state:'walk', phase:Math.random()*6, t:0, speedType:opts.speedType||'medium',
+  if(!n){
+    if(opts.zippy) n = 1+Math.floor(Math.random()*3);
+    else { do { n = 1+Math.floor(Math.random()*10); } while(n===G.lastNum); }
+    G.lastNum=n;
+  }
+  const ch = { kind, n, x:0, y:L.gy, state:'walk', phase:Math.random()*6, t:0, speedType:opts.speedType||'medium', zippy:!!opts.zippy,
     baseSpeed:0, jumped:false, jt:0, rescued:false, fallVy:0, rot:0, cheerT:0, landX:0, starChecked:false, splashT:0, counted:false };
   ch.x = -charWidth(ch)/2 - L.u*2;
   setSpeed(ch);
   return ch;
 }
-function speedScale(){ return L.pitL / 3.2; } // px/s for "1.0" unit -> ~3.2s stroll across the walkway at baseline
+function speedScale(){ return L.pitL / 2.6; } // v2: livelier base pace (~2.6s to cross the walkway at 1.0x medium)
 function setSpeed(ch){
-  const diff = Math.min(1, G.rescued/25);
-  const m = { slow: 0.75+0.25*diff, medium: 1.1+0.4*diff, fast: 1.9+0.9*diff, sprint: 0.75+0.2*diff, brake: 2.0+0.6*diff }[ch.speedType] || 1;
-  ch.baseSpeed = m * speedScale() * (ch.kind==='rogue' ? 1.0 : 1);
+  const m = { slow: 0.85, medium: 1.15, fast: 1.9, sprint: 0.9, brake: 2.0, zippy: 1.75 }[ch.speedType] || 1;
+  ch.baseSpeed = m * speedScale();
 }
 function currentSpeed(ch){
   const distToEdge = (L.pitL - charWidth(ch)/2) - ch.x;
   const walkway = L.pitL;
-  if(ch.speedType==='sprint' && distToEdge < walkway*0.35) return ch.baseSpeed*3.0;
-  if(ch.speedType==='brake' && distToEdge < walkway*0.45) return ch.baseSpeed*0.45;
-  return ch.baseSpeed;
+  let v = ch.baseSpeed;
+  if(ch.speedType==='sprint' && distToEdge < walkway*0.4) { v *= 2.8; ch.boosted = true; }
+  if(ch.speedType==='brake' && distToEdge < walkway*0.45) v *= 0.5;
+  return v * G.speed;
 }
 
 function chooseSpeed(){
-  const r=G.rescued, x=Math.random();
-  if(G.spawnCount < 2) return 'slow';
-  if(r < 3) return x<0.55?'slow':'medium';
-  if(r < 7) return x<0.35?'slow': x<0.75?'medium':'fast';
-  if(r < 12){ if(x<0.2) return 'slow'; if(x<0.5) return 'medium'; if(x<0.8) return 'fast'; return x<0.9?'sprint':'brake'; }
-  if(x<0.15) return 'slow'; if(x<0.4) return 'medium'; if(x<0.7) return 'fast'; return x<0.85?'sprint':'brake';
+  const j=G.jumps, x=Math.random();
+  if(j < 2) return x<0.45?'slow':'medium';
+  if(j < 4){ if(x<0.25) return 'slow'; if(x<0.6) return 'medium'; return 'fast'; }
+  // jump 4+: surprise sprinters and brakes join in
+  if(x<0.15) return 'slow'; if(x<0.4) return 'medium'; if(x<0.68) return 'fast'; return x<0.86?'sprint':'brake';
 }
-function spawn(){
-  G.spawnCount++;
-  let kind='nb';
-  const rogueChance = G.rescued < 3 ? 0 : Math.min(0.28, 0.12 + G.rescued*0.008);
-  if(G.spawnCount>3 && Math.random()<rogueChance && !G.lastWasRogue) { kind='rogue'; }
-  G.lastWasRogue = kind==='rogue';
-  const ch = makeChar(kind, {speedType: kind==='rogue' ? (Math.random()<0.5?'medium':'slow') : chooseSpeed()});
-  G.chars.push(ch);
-  // sometimes a pair, spaced apart
-  let gap = 1.6 + Math.random()*1.2;
-  if(kind==='nb' && G.rescued>=6 && Math.random()<0.25){
-    G.pairPending = { delay: 1.1 + Math.random()*0.5 };
+function rogueUnlocked(){ return G.spawnedTotal >= 3 || G.jumps >= 2; }
+function rogueChance(){ if(!rogueUnlocked()) return 0; return Math.min(0.42, 0.18 + (G.speed-1)*0.08 + G.jumps*0.004); }
+function nbSpec(){
+  if(G.jumps>=3 && Math.random()<0.18) return {kind:'nb', speedType:'zippy', zippy:true};
+  return {kind:'nb', speedType:chooseSpeed()};
+}
+function rogueSpec(){ return {kind:'rogue', speedType: Math.random()<(G.speed>1.8?0.6:0.35) ? 'fast' : 'medium'}; }
+
+// Plan the next wave: 1, 2 or 3 characters, possibly mixing Numberblocks and Spiky Rogues.
+function planWave(){
+  const j=G.jumps, x=Math.random();
+  const wave=[];
+  let len=1;
+  if(j>=2){ const p2 = Math.min(0.6, 0.25 + j*0.02); if(x<p2) len=2; }
+  if(j>=6 && x>0.8) len=3;
+  const canRogue = rogueUnlocked();
+  if(len===1){
+    wave.push(canRogue && Math.random()<rogueChance() ? rogueSpec() : nbSpec());
+  } else {
+    // combo patterns
+    const r=Math.random();
+    if(canRogue && r<0.5){
+      // sneaky combos
+      const pat = Math.floor(Math.random()*4);
+      if(len===2){
+        if(pat===0) wave.push({kind:'nb',speedType:'fast'}, rogueSpec());          // fast NB then rogue
+        else if(pat===1) wave.push(rogueSpec(), {kind:'nb',speedType:'fast'});     // rogue then fast NB
+        else if(pat===2) wave.push(nbSpec(), rogueSpec());
+        else wave.push(rogueSpec(), nbSpec());
+      } else {
+        if(pat===0) wave.push({kind:'nb',speedType:'fast'}, rogueSpec(), nbSpec());
+        else if(pat===1) wave.push(nbSpec(), nbSpec(), rogueSpec());
+        else if(pat===2) wave.push(rogueSpec(), {kind:'nb',speedType:'fast'}, rogueSpec());
+        else wave.push(nbSpec(), rogueSpec(), nbSpec());
+      }
+    } else {
+      for(let i=0;i<len;i++) wave.push(nbSpec());
+    }
   }
-  // star
-  if(!G.star && kind==='nb' && G.rescued>=2 && Math.random()<0.35){ G.star={t:0, life:9}; }
-  return gap + (ch.speedType==='slow'?0.6:0);
+  // spacing: keep characters cleanly apart in distance; time gap shrinks with speed
+  let t=0;
+  const spacingPx = L.pitL * (len>1 ? 0.62 : 0) ;
+  G.queue=[];
+  for(let i=0;i<wave.length;i++){
+    G.queue.push({t, spec:wave[i]});
+    const v = speedScale()*1.15*G.speed;
+    t += Math.max(0.55, spacingPx / v) ;
+  }
+  // gap before next wave, also shrinks with speed
+  G.waveGap = t + Math.max(0.5, (L.pitL*0.75)/(speedScale()*1.15*G.speed)) * (0.8+Math.random()*0.4);
+  G.waveClock = 0;
+}
+function releaseQueue(dt){
+  if(!G.queue.length && G.waveClock===undefined) planWave();
+  G.waveClock += dt;
+  while(G.queue.length && G.queue[0].t <= G.waveClock){
+    const q=G.queue.shift();
+    const ch=makeChar(q.spec.kind, q.spec);
+    G.chars.push(ch); G.spawnCount++; G.spawnedTotal++;
+    if(ch.kind==='rogue') G.roguesSpawned++;
+    if(!G.star && ch.kind==='nb' && G.jumps>=2 && Math.random()<0.3){ G.star={t:0, life:9}; }
+  }
 }
 
 // ---------- Effects ----------
@@ -538,7 +602,30 @@ function banner(text,color){ G.banner={text,color,age:0,life:1.8}; }
 
 // ---------- Scoring ----------
 function addScore(n){ G.score+=n; if(G.score>best){ best=G.score; try{ localStorage.setItem(BEST_KEY,String(best)); }catch(e){} } updateHud(); }
+const speedBadge=document.getElementById('speedBadge');
+function updateSpeedBadge(bump){
+  speedBadge.textContent = '⚡ ' + G.speed.toFixed(1) + 'x';
+  speedBadge.classList.remove('hot1','hot2','hot3');
+  if(G.speed>=3) speedBadge.classList.add('hot3'); else if(G.speed>=2) speedBadge.classList.add('hot2'); else if(G.speed>=1.5) speedBadge.classList.add('hot1');
+  if(bump){ speedBadge.classList.remove('bump'); void speedBadge.offsetWidth; speedBadge.classList.add('bump'); }
+}
+const MILESTONES=[[1.5,'FASTER!','#fb8c00'],[2,'TURBO!','#f4511e'],[2.5,'SUPER SPEED!','#e53935'],[3,'LIGHTNING MODE!','#d50000'],[3.5,'MEGA ZOOM!','#aa00ff'],[4,'ROCKET MODE!','#aa00ff'],[5,'HYPER SPEED!','#aa00ff']];
+function bumpSpeed(){
+  // Sid's rule: every single jump makes it faster. +0.10x early, easing to +0.06x later, never stops climbing.
+  const inc = G.jumps < 10 ? 0.10 : G.jumps < 25 ? 0.08 : 0.06;
+  G.speed = Math.round((G.speed + inc)*100)/100;
+  G.topSpeed = Math.max(G.topSpeed, G.speed);
+  updateSpeedBadge(true);
+  for(let i=MILESTONES.length-1;i>=0;i--){
+    if(G.speed >= MILESTONES[i][0] && G.milestone < i+1){
+      G.milestone = i+1;
+      banner(MILESTONES[i][1], MILESTONES[i][2]); confettiBurst(); sfx.fanfare();
+      break;
+    }
+  }
+}
 function updateHud(){
+  updateSpeedBadge(false);
   document.getElementById('score').textContent=G.score;
   document.getElementById('best').textContent=best;
   let h=''; for(let i=0;i<3;i++) h += i<G.hearts ? '❤️' : '🖤';
@@ -558,14 +645,18 @@ function showOver(){
   document.getElementById('finalScore').textContent=G.score;
   document.getElementById('finalBest').textContent=best;
   document.getElementById('newbest').textContent = (G.score>0 && G.score>=best) ? '🏆 New Best Score!' : '';
+  document.getElementById('topSpeed').textContent = '⚡ Top speed: ' + G.topSpeed.toFixed(1) + 'x';
   overEl.classList.remove('hidden'); hud.classList.add('hidden');
+  speedBadge.style.display='none';
 }
 
 function startGame(){
   audio(); sfx.click();
   G.mode='play'; G.score=0; G.hearts=3; G.rescued=0; G.streak=0; G.chars=[]; G.fx=[]; G.confetti=[]; G.banner=null;
   G.spawnTimer=0.8; G.spawnCount=0; G.star=null; G.pairPending=null; G.lastWasRogue=false; G.shake=0;
+  G.speed=1; G.jumps=0; G.topSpeed=1; G.queue=[]; G.waveClock=0.6; G.waveGap=0.6; G.milestone=0; G.spawnedTotal=0; G.roguesSpawned=0;
   startEl.classList.add('hidden'); overEl.classList.add('hidden'); hud.classList.remove('hidden');
+  speedBadge.style.display='block';
   updateHud();
 }
 
@@ -593,14 +684,15 @@ function update(dt){
   if(G.mode!=='play'){ // idle preview on start: nothing
     return; }
 
-  // spawn
-  G.spawnTimer -= dt;
-  if(G.pairPending){ G.pairPending.delay -= dt; if(G.pairPending.delay<=0){ const p=makeChar('nb',{speedType: Math.random()<0.5?'medium':'fast'}); G.chars.push(p); G.pairPending=null; G.spawnCount++; } }
-  if(G.spawnTimer<=0){
-    const active = G.chars.filter(c=>c.state==='walk'||c.state==='jump'||c.state==='fall').length;
-    if(active < 3){ const gap = spawn(); G.spawnTimer = gap * Math.max(0.75, 1 - G.rescued*0.01); }
-    else G.spawnTimer = 0.5;
+  // spawn waves
+  releaseQueue(dt);
+  if(!G.queue.length){
+    if(G.waveClock >= G.waveGap){
+      const walking = G.chars.filter(c=>c.state==='walk').length;
+      if(walking < 3) planWave();
+    }
   }
+
   if(G.star){ G.star.t+=dt; if(G.star.t>G.star.life) G.star=null; }
   updateChars(dt,false);
   G.chars = G.chars.filter(c=>c.state!=='gone');
@@ -634,7 +726,8 @@ function updateChars(dt, frozen){
       }
       if(p>=1){
         ch.y=L.gy; ch.x=ch.landX; ch.state='cheer'; ch.cheerT=0.55;
-        addScore(1); G.rescued++; G.streak++;
+        addScore(1); G.rescued++; G.jumps++; G.streak++;
+        bumpSpeed();
         sfx.cheer();
         burst(ch.x, ch.y-charHeight(ch)*0.6, ['#ffd600','#ff4081','#40c4ff','#69f0ae'], 16, 160);
         floatText(ch.x, ch.y-charHeight(ch)-L.u*1.5, '+1!', '#2e7d32');
@@ -677,8 +770,8 @@ function hitTest(px,py){
     if(ch.state!=='walk') continue;
     const b=bounds(ch);
     const pad = ch.kind==='rogue' ? L.u*0.12 : Math.max(L.u*0.3*1.6, 22);
-    const padX = ch.kind==='rogue' ? L.u*0.1 : Math.max((b.r-b.l)*0.3, 22);
-    const padY = ch.kind==='rogue' ? L.u*0.1 : Math.max((b.b-b.t)*0.3, 22);
+    const padX = ch.kind==='rogue' ? L.u*0.1 : Math.max((b.r-b.l)*0.15, 12);
+    const padY = ch.kind==='rogue' ? L.u*0.1 : Math.max((b.b-b.t)*0.15, 12);
     if(px>=b.l-padX && px<=b.r+padX && py>=b.t-padY && py<=b.b+padY){
       const d=Math.hypot(px-ch.x, py-(ch.y-charHeight(ch)/2));
       // prefer rogue only if actually closer; numberblocks get generous area
@@ -736,10 +829,13 @@ function render(){
     ctx.save();
     if(ch.state==='splash'||ch.state==='poof') ctx.globalAlpha=Math.max(0,ch.splashT/(ch.state==='poof'?0.5:0.6));
     // speed lines
-    if(ch.state==='walk' && ch.fast){
-      ctx.strokeStyle='rgba(255,255,255,.85)'; ctx.lineWidth=Math.max(2,L.u*0.12); ctx.lineCap='round';
+    if(ch.state==='walk' && (ch.fast || ch.boosted || ch.zippy)){
+      ctx.strokeStyle='rgba(255,255,255,.85)';
+      if(ch.boosted || ch.speedType==='fast'){ ctx.strokeStyle='#ffea00'; } ctx.lineWidth=Math.max(2,L.u*0.12); ctx.lineCap='round';
       const h=charHeight(ch), bx=ch.x-charWidth(ch)/2;
       for(let i=0;i<3;i++){ const y=ch.y-h*(0.25+i*0.25); const len=L.u*(1+((G.t*8+i)%1)); ctx.beginPath(); ctx.moveTo(bx-L.u*0.3,y); ctx.lineTo(bx-L.u*0.3-len,y); ctx.stroke(); }
+      if(ch.boosted){ ctx.fillStyle='#ffea00'; ctx.strokeStyle='#ff6f00'; ctx.lineWidth=1.5; const lx=bx-L.u*1.6, ly=ch.y-h*0.6, z=L.u*0.5;
+        ctx.beginPath(); ctx.moveTo(lx+z*0.4,ly-z); ctx.lineTo(lx-z*0.5,ly+z*0.15); ctx.lineTo(lx,ly+z*0.15); ctx.lineTo(lx-z*0.4,ly+z); ctx.lineTo(lx+z*0.6,ly-z*0.2); ctx.lineTo(lx+z*0.1,ly-z*0.2); ctx.closePath(); ctx.fill(); ctx.stroke(); }
     }
     // shadow
     if(ch.state!=='fall'&&ch.state!=='splash'){ ctx.fillStyle='rgba(0,0,0,.18)'; ctx.beginPath(); ctx.ellipse(ch.x, L.gy+2, charWidth(ch)*0.55, L.u*0.18,0,0,Math.PI*2); ctx.fill(); }
@@ -756,7 +852,7 @@ function render(){
     if(ch.state==='poof'){ // shrinking spin
       ctx.translate(ch.x, ch.y-charHeight(ch)/2); ctx.rotate((0.5-ch.splashT)*12); const s=ch.splashT/0.5; ctx.scale(s,s); ctx.translate(-ch.x, -(ch.y-charHeight(ch)/2));
     }
-    drawCharacter(ctx,{x:ch.x,y:ch.y,n:ch.n,kind:ch.kind,u:L.u,phase:ch.phase,walk:walking,air,t:ch.t,face,rot:ch.state==='fall'||ch.state==='splash'?ch.rot:0,scale,look});
+    drawCharacter(ctx,{x:ch.x,y:ch.y-((ch.zippy&&walking)?Math.abs(Math.sin(ch.phase))*L.u*0.35:0),n:ch.n,kind:ch.kind,u:L.u*(ch.zippy?0.72:1),phase:ch.phase,walk:walking,air,t:ch.t,face,rot:ch.state==='fall'||ch.state==='splash'?ch.rot:0,scale,look});
     ctx.restore();
   }
   // fx
@@ -827,9 +923,9 @@ updateHud();
 
 // Test/debug helpers (harmless in normal play)
 window.__npj = {
-  state: ()=>({mode:G.mode, score:G.score, hearts:G.hearts, chars:G.chars.map(c=>({kind:c.kind,n:c.n,x:c.x,y:c.y,state:c.state,speedType:c.speedType,w:charWidth(c),h:charHeight(c)})), star:!!G.star, layout:L}),
+  state: ()=>({mode:G.mode, score:G.score, hearts:G.hearts, speed:G.speed, jumps:G.jumps, badge:document.getElementById('speedBadge').textContent, chars:G.chars.map(c=>({kind:c.kind,n:c.n,x:c.x,y:c.y,state:c.state,speedType:c.speedType,zippy:!!c.zippy,w:charWidth(c),h:charHeight(c)})), star:!!G.star, layout:L}),
   spawn: (kind,speedType,n)=>{ const c=makeChar(kind||'nb',{speedType:speedType||'medium',n}); G.chars.push(c); return G.chars.length-1; },
-  clear: ()=>{ G.chars=[]; G.pairPending=null; G.spawnTimer=999; },
+  clear: ()=>{ G.chars=[]; G.pairPending=null; G.queue=[]; G.waveClock=-1e9; G.waveGap=1e9; },
   showStar: ()=>{ G.star={t:0, life:30}; },
   hitTest
 };

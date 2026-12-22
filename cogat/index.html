@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="robots" content="noindex">
-<title>Brain Stars: Kindergarten CogAT Practice</title>
+<title>Brain Stars: CogAT Practice (K and Grade 1)</title>
 <style>
 *{box-sizing:border-box;margin:0;padding:0}
 body{font-family:ui-rounded,"Nunito","Segoe UI",system-ui,sans-serif;background:#eef4ff;color:#1d2b4f;padding:12px;-webkit-tap-highlight-color:transparent}
@@ -19,19 +19,19 @@ button.go{background:#2f6fed;border-color:#2f6fed;color:#fff;font-weight:700}
 .bar{display:flex;gap:8px;align-items:center;justify-content:space-between;flex-wrap:wrap}
 .prompt{font-size:20px;font-weight:700;text-align:center;margin:6px 0 12px}
 .cell{display:flex;align-items:center;justify-content:center;flex-wrap:wrap;min-height:92px;border:2px solid #dbe4fb;border-radius:14px;background:#fbfcff;padding:4px}
-.matrix{display:grid;grid-template-columns:1fr 34px 1fr;gap:8px;align-items:center;max-width:380px;margin:auto}
+.matrix{display:grid;grid-template-columns:minmax(0,1fr) 24px minmax(0,1fr);gap:8px;align-items:center;max-width:380px;margin:auto}
 .arrow{text-align:center;font-size:26px;color:#8b9ac4}
 .row{display:flex;gap:6px;justify-content:center;align-items:stretch;flex-wrap:wrap}
 .row .cell{flex:1;min-width:70px;max-width:130px}
 .big{font-size:52px;line-height:1.1}.q{font-size:40px;color:#e8833a;font-weight:800}
-.dots{font-size:22px;line-height:1.25;max-width:135px;text-align:center;word-break:break-all}
+.dots{font-size:min(22px,4.6vw);line-height:1.25;max-width:135px;text-align:center;word-break:break-all}
 .opt{min-height:104px;display:flex;align-items:center;justify-content:center;flex-direction:column}
 .opt.right{background:#dcf7e3;border-color:#1f9d4c;border-width:4px}
 .opt.wrong{background:#ffe3e3;border-color:#d64545;border-width:4px}
 .opt.sel{background:#e1ecff;border-color:#2f6fed;border-width:4px}
 .why{border-left:6px solid #2f6fed}
-.abacus{width:34px;display:flex;flex-direction:column-reverse;align-items:center;min-height:190px;border-bottom:6px solid #8a5a2b;background:linear-gradient(#8a5a2b,#8a5a2b) center/4px 100% no-repeat}
-.bead{width:28px;height:17px;border-radius:9px;background:#e8833a;border:1px solid #a9551b;margin-bottom:1px}
+.rods .abacus{flex:0 0 34px}.abacus{width:34px;display:flex;flex-direction:column-reverse;align-items:center;min-height:190px;border-bottom:6px solid #8a5a2b;background:linear-gradient(#8a5a2b,#8a5a2b) center/4px 100% no-repeat}
+.small .abacus{min-height:190px}.small .bead{height:8px}.bead{width:28px;height:17px;border-radius:9px;background:#e8833a;border:1px solid #a9551b;margin-bottom:1px}
 .rods{display:flex;gap:10px;justify-content:center;align-items:flex-end;flex-wrap:wrap}
 table{width:100%;border-collapse:collapse}td,th{padding:6px;border-bottom:1px solid #e3e9f8;text-align:left}
 svg{max-width:100%;height:auto}
@@ -43,7 +43,7 @@ svg{max-width:100%;height:auto}
 "use strict";
 // ---------- random ----------
 function rng(seed){return function(){seed=seed+0x6D2B79F5|0;let t=Math.imul(seed^seed>>>15,1|seed);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296}}
-let R=rng(1);
+let R=rng(1),HARD=false; // HARD = Grade 1 (Level 7)
 const int=(a,b)=>a+Math.floor(R()*(b-a+1));
 const pick=a=>a[Math.floor(R()*a.length)];
 function shuffle(a,r){r=r||R;a=a.slice();for(let i=a.length-1;i>0;i--){const j=Math.floor(r()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a}
@@ -236,8 +236,28 @@ is a vehicle that stays on the road|vehicle road
 is a very big vehicle|vehicle big
 is a musical instrument|music`.split('\n').map(l=>{const[q,must,not]=l.split('|');return{q,must:must.split(' '),not:not?not.split(' '):[]}});
 const fits=(x,a)=>a.must.every(t=>x.t.has(t))&&!a.not.some(t=>x.t.has(t));
+const ASK7=`is an animal that has four legs and can swim|animal legs4 swims
+is an animal that can fly but is not a bird|animal flies|bird
+is a bird that can swim but cannot fly|bird swims|flies
+is an animal that hops but is not green|animal hops|green
+is an animal with fur that does not live on a farm|animal fur|farm
+is a farm animal that does not give us milk|animal farm|milk
+is a fruit that is not red|fruit|red
+is a fruit that does not grow on a tree|fruit|tree
+is food that is not a fruit or a vegetable|food|fruit vegetable
+is a vehicle with wheels but no motor|vehicle wheels|motor
+has wheels and can fly|wheels flies
+can fly and has a motor|flies motor
+is a toy that is not round|toy|round
+is round but is not food|round|food
+is something round that you can eat|round food
+is something hot that is not in the sky|hot|sky
+is in the sky but does not come out in the daytime|sky night|day
+is something you wear that is not on your feet or hands|clothes|feet hands
+is a tool you do not use at school|tool|school
+is an instrument you do not blow into|music|blow`.split('\n').map(l=>{const[q,must,not]=l.split('|');return{q,must:must.split(' '),not:not?not.split(' '):[]}}).concat(ASK.filter(a=>a.must.length>1||a.not.length));
 function sentence(){
-  const a=pick(ASK),good=THINGS.filter(x=>fits(x,a)),c=pick(good);
+  const a=pick(HARD?ASK7:ASK),good=THINGS.filter(x=>fits(x,a)),c=pick(good);
   const bad=THINGS.filter(x=>!fits(x,a));
   // tempting wrong answers share at least one clue
   const near=shuffle(bad.filter(x=>a.must.some(t=>x.t.has(t))));
@@ -279,12 +299,14 @@ function picClass(){
 // ---------- number helpers ----------
 const OBJ=["🔴","🔵","⭐","🍎","🐞","🎈","🍪","🐠","🌼","⚽"];
 const set=(o,n)=>`<div class="dots">${n?Array.from({length:Math.ceil(n/5)},(_,i)=>`<div style="white-space:nowrap">${o.repeat(Math.min(5,n-i*5))}</div>`).join(''):'<span style="color:#aab">none</span>'}</div>`;
-function near(v){return shuffle([v+1,v-1,v+2,v-2,v+3].filter(x=>x>=0&&x<=14))}
+function near(v){return shuffle([v+1,v-1,v+2,v-2,v+3].filter(x=>x>=0&&x<=(HARD?20:14)))}
 // ---------- 4. Number analogies ----------
 const NR=[[x=>x+1,"gets 1 more",1,9],[x=>x-1,"loses 1",2,10],[x=>x+2,"gets 2 more",1,8],[x=>x-2,"loses 2",3,10],[x=>x*2,"doubles",1,5],[x=>x/2,"is cut in half",2,10]];
+const NR7=[[x=>x+2,"gets 2 more",2,12],[x=>x+3,"gets 3 more",1,11],[x=>x-2,"loses 2",4,14],[x=>x-3,"loses 3",5,14],[x=>x*2,"doubles",2,7],[x=>x/2,"is cut in half",4,14]];
 function numAnalogy(){
-  const i=int(0,NR.length-1),[f,txt,lo,hi]=NR[i];
-  let a=int(lo,hi),c=int(lo,hi);if(i===5){a=2*int(1,5);c=2*int(1,5)}
+  const NRX=HARD?NR7:NR;
+  const i=int(0,NRX.length-1),[f,txt,lo,hi]=NRX[i];
+  let a=int(lo,hi),c=int(lo,hi);if(i===5){a=2*int(HARD?2:1,HARD?7:5);c=2*int(HARD?2:1,HARD?7:5)}
   if(a===c)return null;
   const o1=pick(OBJ),o2=pick(OBJ.filter(x=>x!==o1)),d=f(c);
   return make("Which one goes where the ? is?",matrix(set(o1,a),set(o1,f(a)),set(o2,c)),set(o2,d),near(d).map(n=>set(o2,n)),
@@ -293,7 +315,10 @@ function numAnalogy(){
 // ---------- 5. Number puzzles ----------
 function train(cars,o){return `<div class="row" style="margin:6px 0"><div style="align-self:center;font-size:34px">🚂</div>${cars.map(n=>cell(n===null?Q:set(o,n))).join('')}</div>`}
 function numPuzzle(){
-  const o=pick(OBJ),a=int(1,6),b=int(1,4),c=int(1,a+b-1),total=a+b,d=total-c;
+  const o=pick(OBJ),a=int(HARD?3:1,HARD?9:6),b=int(HARD?2:1,HARD?6:4),c=int(1,a+b-1),total=a+b,d=total-c;
+  if(HARD&&R()<0.5){const x=int(1,5),y=int(1,5),e=total-x-y;if(e<1)return null;
+    return make("Both trains must carry the same number. What goes in the ? car?",train([a,b],o)+train([x,y,null],o),set(o,e),near(e).filter(v=>v>0).map(n=>set(o,n)),
+    `The top train has ${a} and ${b}, which is ${total}. The bottom train has ${x} and ${y}, which is ${x+y}. It needs ${e} more to make ${total}.`,'3-'+[a,b,x,y].join('-'));}
   const two=R()<0.75;
   if(two)return make("Both trains must carry the same number. What goes in the ? car?",train([a,b],o)+train([c,null],o),set(o,d),near(d).filter(x=>x>0).map(n=>set(o,n)),
     `The top train has ${a} and ${b}, which is ${total} altogether. The bottom train already has ${c}. It needs ${d} more to make ${total}.`,'2-'+a+'-'+b+'-'+c);
@@ -301,19 +326,29 @@ function numPuzzle(){
     `The top train has ${total}. The bottom train already has ${c}. It needs ${d} more to make ${total}.`,'1-'+total+'-'+c);
 }
 // ---------- 6. Number series ----------
-const rod=n=>`<div class="abacus">${'<div class="bead"></div>'.repeat(n)}</div>`;
+const rod=n=>`<div class="${n>10||HARD?'small':''}"><div class="abacus">${'<div class="bead"></div>'.repeat(n)}</div></div>`;
 function numSeries(){
-  const t=int(0,6);let s=[],why;const L=6;
-  if(t<4){const step=[1,-1,2,-2][t];const span=Math.abs(step)*L;const lo=int(1,10-span+Math.abs(step));
-    if(lo+Math.abs(step)*(L-1)>10||lo<0)return null;
+  const t=int(0,HARD?9:6);let s=[],why;const L=HARD?7:6,MAX=HARD?20:10;
+  if(t>6){ // grade 1: growing steps, two patterns taking turns, up-and-back
+    if(t===7){const a=int(1,4);s=[a,a+1,a+3,a+6,a+10,a+15];why='The jump grows each time: 1 more, then 2 more, then 3 more, and so on.';}
+    else if(t===8){const a=int(1,8),b=int(9,16),up=pick([1,2]);s=[a,b,a+up,b,a+2*up,b,a+3*up];why=`Every other rod goes up by ${up}. The rods in between always have ${b}.`;}
+    else{const a=int(2,12),u=int(2,4),d=int(1,u-1);s=[a];for(let i=1;i<7;i++)s.push(s[i-1]+(i%2?u:-d));why=`The beads go up ${u}, then down ${d}, again and again.`;}
+    return seriesQ(s,why,MAX);
+  }
+  if(t<4){const step=(HARD?[2,-2,3,-3]:[1,-1,2,-2])[t];const span=Math.abs(step)*L;const lo=int(1,MAX-span+Math.abs(step));
+    if(lo+Math.abs(step)*(L-1)>MAX||lo<0)return null;
     for(let i=0;i<L;i++)s.push(step>0?lo+step*i:lo-step*(L-1-i));
     why=`Each rod has ${Math.abs(step)} ${step>0?'more':'fewer'} bead${Math.abs(step)>1?'s':''} than the one before.`;}
-  else{const [a,b,c]=sample([1,2,3,4,5,6,7,8],3);
+  else{const [a,b,c]=sample(HARD?[2,3,4,5,6,7,8,9,10,11,12]:[1,2,3,4,5,6,7,8],3);
     const unit=t===4?[a,b]:t===5?[a,b,c]:[a,a,b];
     for(let i=0;i<L;i++)s.push(unit[i%unit.length]);
     why=`The pattern ${unit.join(', ')} keeps repeating.`;}
-  const ans=s[L-1],shown=s.slice(0,L-1);
-  const cand=shuffle([ans+1,ans-1,ans+2,ans-2,...shown]).filter(x=>x>=0&&x<=10);
+  return seriesQ(s,why,MAX);
+}
+function seriesQ(s,why,MAX){
+  if(s.some(x=>x<0||x>MAX))return null;
+  const ans=s[s.length-1],shown=s.slice(0,-1);
+  const cand=shuffle([ans+1,ans-1,ans+2,ans-2,...shown]).filter(x=>x>=0&&x<=MAX);
   return make("Which rod comes next?",`<div class="rods">${shown.map(rod).join('')}<div class="abacus" style="justify-content:center">${Q}</div></div>`,rod(ans),cand.map(rod),
     `The beads go ${shown.join(', ')}. ${why} So the next rod has ${ans}.`,s.join(','));
 }
@@ -348,8 +383,8 @@ const CH={
 function figMatrix(){
   const a=rand(),c=rand();
   while(c.s===a.s)c.s=pick(SHAPES);
-  const names=sample(['color','fill','size','count'],R()<0.45?2:1);
-  if(R()<0.18){names.length=0;names.push('turn');a.s=pick(['arrow','flag']);c.s=a.s==='arrow'?'flag':'arrow';a.z=c.z=1}
+  const names=sample(['color','fill','size','count'],HARD?(R()<0.3?3:2):(R()<0.45?2:1));
+  if(R()<(HARD?0.12:0.18)){names.length=0;names.push('turn');a.s=pick(['arrow','flag']);c.s=a.s==='arrow'?'flag':'arrow';a.z=c.z=1}
   const b={...a},d={...c},vals=[];
   for(const n of names){const h=CH[n],v=h.go(a,c);b[h.k]=v;vals.push([n,v]);}
   Object.assign(b,a,Object.fromEntries(vals.map(([n,v])=>[CH[n].k,v])));
@@ -363,7 +398,7 @@ function figMatrix(){
 }
 // ---------- 8. Figure classification ----------
 function figClass(){
-  const kind=pick(['s','c','s','c','n','combo']);
+  const kind=pick(HARD?['combo','combo','combo','n','s','c']:['s','c','s','c','n','combo']);
   const want={};
   if(kind==='s'||kind==='combo')want.s=pick(SHAPES);
   if(kind==='c'||kind==='combo')want.c=colorName();
@@ -400,7 +435,7 @@ function sheet(holes,shape,folds,size){
 }
 function uniq(h){return[...new Set(h.map(String))].sort().map(s=>s.split(',').map(Number))}
 function paper(){
-  const two=R()<0.25,first=pick(['L','R','T','B']);
+  const two=R()<(HARD?0.6:0.25),first=pick(['L','R','T','B']);
   const folds=[first];if(two)folds.push(pick(first==='L'||first==='R'?['T','B']:['L','R']));
   const region=ALL.filter(p=>folds.every(f=>FOLDS[f].keep(p)));
   const punched=sample(region,two?1:int(1,2)),shape=pick(['circle','square','star','heart','triangle']);
@@ -435,8 +470,17 @@ function build(part,count,seed,skip){
   return out;
 }
 const hash=s=>[...s].reduce((h,c)=>Math.imul(h^c.charCodeAt(0),16777619),2166136261);
-const testPool={};
-PARTS.forEach(p=>testPool[p.id]=build(p,p.n*2,hash('tests-v1-'+p.id),[]));
+const L7={pa:[16,13],sc:[16,13],pc:[16,12],na:[16,13],np:[12,11],ns:[16,13],fm:[16,11],pf:[12,10],fc:[16,11]};
+PARTS.forEach(p=>p.k=[p.n,p.min]);
+const POOLS={};let testPool,LV,TOTAL;
+const tag=()=>LV===7?'-g1':'';
+function setLevel(v){
+  LV=v===7?7:5;HARD=LV===7;
+  PARTS.forEach(p=>[p.n,p.min]=HARD?L7[p.id]:p.k);
+  TOTAL=PARTS.reduce((t,p)=>t+p.n,0);
+  if(!POOLS[LV]){POOLS[LV]={};PARTS.forEach(p=>POOLS[LV][p.id]=build(p,p.n*2,hash('tests-v1-'+p.id+tag()),[]))}
+  testPool=POOLS[LV];
+}
 
 // ---------- app ----------
 const app=document.getElementById('app');
@@ -449,22 +493,24 @@ const part=id=>PARTS.find(p=>p.id===id);
 
 function home(){
   try{speechSynthesis.cancel()}catch(e){}
-  const stars=store.get('stars',0),hist=store.get('history',[]),saved=store.get('test',null);
-  let h=`<h1>🌟 Brain Stars</h1><p style="text-align:center">Kindergarten CogAT practice (Level 5/6) · ⭐ ${stars} stars</p>`;
-  BATTERIES.forEach((b,i)=>{h+=`<h2>${b}</h2><div class="grid">${PARTS.filter(p=>p.b===i).map(p=>{const d=store.get('done-'+p.id,0);return `<button class="part" data-p="${p.id}"><span style="font-size:30px">${p.icon}</span><b>${p.name}</b><small>${PRACTICE} questions · ${d} answered</small></button>`}).join('')}</div>`});
-  h+=`<h2>Full tests (118 questions each)</h2><div class="card"><div class="grid"><button class="go" id="t0">📝 Test 1</button><button class="go" id="t1">📝 Test 2</button></div>${saved?`<p style="margin-top:8px"><button id="resume">▶ Resume Test ${saved.t+1} (question ${saved.i+1})</button></p>`:''}<p style="margin-top:8px"><small>1 mark per correct answer, no negative marking. No time limit. Explanations appear after you finish. Take a break between sections.</small></p></div>`;
-  if(hist.length)h+=`<div class="card"><b>Past test scores</b><table>${hist.slice(-6).reverse().map(x=>`<tr><td>Test ${x.t+1}</td><td>${x.d}</td><td><b>${x.s}/118</b></td></tr>`).join('')}</table></div>`;
+  setLevel(store.get('level',5));
+  const stars=store.get('stars',0),hist=store.get('history',[]),saved=store.get('test'+tag(),null);
+  let h=`<h1>🌟 Brain Stars</h1><p style="text-align:center">CogAT practice · ⭐ ${stars} stars</p><div class="grid" style="margin-top:10px"><button id="lv5" class="${LV===5?'go':''}">Kindergarten<br><small>Level 5/6</small></button><button id="lv7" class="${LV===7?'go':''}">Grade 1<br><small>Level 7 (harder)</small></button></div>`;
+  BATTERIES.forEach((b,i)=>{h+=`<h2>${b}</h2><div class="grid">${PARTS.filter(p=>p.b===i).map(p=>{const d=store.get('done-'+p.id+tag(),0);return `<button class="part" data-p="${p.id}"><span style="font-size:30px">${p.icon}</span><b>${p.name}</b><small>${PRACTICE} questions · ${d} answered</small></button>`}).join('')}</div>`});
+  h+=`<h2>Full tests (${TOTAL} questions each)</h2><div class="card"><div class="grid"><button class="go" id="t0">📝 Test 1</button><button class="go" id="t1">📝 Test 2</button></div>${saved?`<p style="margin-top:8px"><button id="resume">▶ Resume Test ${saved.t+1} (question ${saved.i+1})</button></p>`:''}<p style="margin-top:8px"><small>1 mark per correct answer, no negative marking. No time limit. Explanations appear after you finish. Take a break between sections.</small></p></div>`;
+  if(hist.length)h+=`<div class="card"><b>Past test scores</b><table>${hist.slice(-6).reverse().map(x=>`<tr><td>Test ${x.t+1} · ${x.lv===7?'Grade 1':'K'}</td><td>${x.d}</td><td><b>${x.s}/${x.n||118}</b></td></tr>`).join('')}</table></div>`;
   h+=`<p style="text-align:center;margin:12px"><small>Unofficial home practice. Not made or endorsed by the CogAT publisher.</small></p>`;
   show(h);
+  [5,7].forEach(v=>on('lv'+v,()=>{store.set('level',v);home()}));
   app.querySelectorAll('[data-p]').forEach(b=>b.onclick=()=>practiceStart(b.dataset.p));
-  const start=t=>{if(!store.get('test',null)||confirm('Start again? The unfinished test will be erased.'))testStart(t)};
-  on('t0',()=>start(0));on('t1',()=>start(1));on('resume',()=>testShow(store.get('test',null)));
+  const start=t=>{if(!store.get('test'+tag(),null)||confirm('Start again? The unfinished test will be erased.'))testStart(t)};
+  on('t0',()=>start(0));on('t1',()=>start(1));on('resume',()=>testShow(store.get('test'+tag(),null)));
 }
 
 // practice
 function practiceStart(id){
-  const p=part(id),n=store.get('set-'+id,0);
-  const list=shuffle(build(p,PRACTICE,hash('practice-'+id+'-'+n),testPool[id].map(q=>q.key)),live);
+  const p=part(id),n=store.get('set-'+id+tag(),0);
+  const list=shuffle(build(p,PRACTICE,hash('practice-'+id+'-'+n+tag()),testPool[id].map(q=>q.key)),live);
   practiceShow({p,list,i:0,right:0,n});
 }
 function options(q,order){return `<div class="grid">${order.map(k=>`<button class="opt" data-k="${k}">${q.opts[k]}</button>`).join('')}</div>`}
@@ -475,7 +521,7 @@ function practiceShow(s){
   <div class="bar" style="margin-top:12px"><button id="skip">Skip ➜</button><button id="fresh">🔄 100 new questions</button></div>`);
   on('home',home);on('say',()=>say(q.p));
   const next=()=>{if(s.i+1<s.list.length){s.i++;practiceShow(s)}else{show(`<div class="card" style="text-align:center"><h1>🎉 All done!</h1><p>${s.right} of ${s.list.length} right on the first try.</p><p><button class="go" id="again">Get new questions</button> <button id="home">Home</button></p></div>`);on('home',home);on('again',fresh)}};
-  const fresh=()=>{store.set('set-'+s.p.id,s.n+1);practiceStart(s.p.id)};
+  const fresh=()=>{store.set('set-'+s.p.id+tag(),s.n+1);practiceStart(s.p.id)};
   on('skip',next);on('fresh',fresh);
   if(s.p.id==='sc')say(q.p);
   app.querySelectorAll('.opt').forEach(b=>b.onclick=()=>{
@@ -485,7 +531,7 @@ function practiceShow(s){
     answered=true;const ok=k===0;
     app.querySelector('[data-k="0"]').classList.add('right');
     if(ok&&!missed){s.right++;store.set('stars',store.get('stars',0)+1)}
-    store.set('done-'+s.p.id,store.get('done-'+s.p.id,0)+1);
+    store.set('done-'+s.p.id+tag(),store.get('done-'+s.p.id+tag(),0)+1);
     const head=ok?'✅ Correct! Great thinking!':'💡 Here is the answer (green box).';
     fb.innerHTML=`<div class="card why"><b>${head}</b><p>${q.why} <button id="sayw" aria-label="Read explanation">🔊</button></p><p style="margin-top:8px"><button class="go" id="next">Next ➜</button></p></div>`;
     on('sayw',()=>say(q.why));on('next',next);say(ok?'Correct!':'Let us see why.');
@@ -498,7 +544,7 @@ function testItems(t,seed){
   const r=rng(seed);
   return PARTS.flatMap(p=>shuffle(testPool[p.id].slice(t*p.n,(t+1)*p.n),r).map(q=>({...q,order:shuffle([0,1,2,3],r)})));
 }
-function testStart(t){const s={t,seed:Date.now()|0,i:0,a:[]};store.set('test',s);sectionIntro(s)}
+function testStart(t){const s={t,seed:Date.now()|0,i:0,a:[]};store.set('test'+tag(),s);sectionIntro(s)}
 function sectionIntro(s){
   const q=testItems(s.t,s.seed)[s.i],p=part(q.part);
   show(`<div class="card" style="text-align:center"><p>Test ${s.t+1} · ${BATTERIES[p.b]} section</p><h1>${p.icon} ${p.name}</h1><p>${p.n} questions · about ${p.min} minutes, not timed</p><p style="margin-top:14px"><button class="go" id="go">Start ➜</button> <button id="home">Take a break</button></p></div>`);
@@ -511,16 +557,16 @@ function testShow(s,started){
   <div class="card"><div class="prompt">${q.p} <button id="say">🔊</button></div>${q.stem}</div>${options(q,q.order)}
   <div class="bar" style="margin-top:12px"><button id="back"${s.i?'':' disabled'}>⬅ Back</button><button class="go" id="next">${s.i+1===items.length?'Finish ✔':'Next ➜'}</button></div>`);
   on('home',home);on('say',()=>say(q.p));if(p.id==='sc')say(q.p);
-  app.querySelectorAll('.opt').forEach(b=>{if(s.a[s.i]===+b.dataset.k)b.classList.add('sel');b.onclick=()=>{s.a[s.i]=+b.dataset.k;store.set('test',s);app.querySelectorAll('.opt').forEach(x=>x.classList.toggle('sel',x===b))}});
-  on('back',()=>{s.i--;store.set('test',s);testShow(s,true)});
+  app.querySelectorAll('.opt').forEach(b=>{if(s.a[s.i]===+b.dataset.k)b.classList.add('sel');b.onclick=()=>{s.a[s.i]=+b.dataset.k;store.set('test'+tag(),s);app.querySelectorAll('.opt').forEach(x=>x.classList.toggle('sel',x===b))}});
+  on('back',()=>{s.i--;store.set('test'+tag(),s);testShow(s,true)});
   on('next',()=>{
     if(s.i+1===items.length){const left=items.filter((_,i)=>s.a[i]==null).length;if(left&&!confirm(left+' questions have no answer. Finish anyway?'))return;return results(s)}
-    s.i++;store.set('test',s);testShow(s)});
+    s.i++;store.set('test'+tag(),s);testShow(s)});
 }
 function results(s){
   const items=testItems(s.t,s.seed),ok=i=>s.a[i]===0;
   const score=items.filter((_,i)=>ok(i)).length;
-  const h=store.get('history',[]);h.push({t:s.t,s:score,d:new Date().toLocaleDateString()});store.set('history',h);store.set('test',null);
+  const h=store.get('history',[]);h.push({t:s.t,s:score,lv:LV,n:items.length,d:new Date().toLocaleDateString()});store.set('history',h);store.set('test'+tag(),null);
   let out=`<div class="card" style="text-align:center"><h1>🏆 ${score} / ${items.length}</h1><p>Test ${s.t+1} · ${Math.round(100*score/items.length)}% correct</p></div><div class="card"><table><tr><th>Part</th><th>Score</th><th>%</th></tr>`;
   BATTERIES.forEach((b,bi)=>{let bs=0,bn=0;PARTS.filter(p=>p.b===bi).forEach(p=>{const idx=items.map((q,i)=>q.part===p.id?i:-1).filter(i=>i>=0),c=idx.filter(ok).length;bs+=c;bn+=idx.length;out+=`<tr><td>${p.name}</td><td>${c}/${idx.length}</td><td>${Math.round(100*c/idx.length)}</td></tr>`});out+=`<tr><th>${b} total</th><th>${bs}/${bn}</th><th>${Math.round(100*bs/bn)}</th></tr>`});
   out+=`</table><p style="margin-top:8px"><small>This is the raw score (number correct). The real report converts raw scores by the child's age into a Standard Age Score (average 100), percentile and stanine using the publisher's private tables, so this practice score cannot be turned into those.</small></p></div>
